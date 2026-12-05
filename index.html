@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CalmSpaceKit · Build & Simulate a Smart Sensory Room</title>
+  <meta name="description" content="ITT569 IoT mini project: an interactive 3D build guide and simulator for CalmSpace, an IoT and AI-based smart sensory room for children with ASD.">
+  <meta name="theme-color" content="#f6f3e8">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#parts" aria-label="CalmSpaceKit home">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span class="brand-text">
+        <strong>CALMSPACEKIT</strong>
+        <small>ITT569 · ESP32 · RANDOM FOREST · INCLUSIVE SMART HOME</small>
+      </span>
+    </a>
+    <nav class="steps" id="steps" aria-label="Build steps"></nav>
+    <button class="btn btn-parent" id="openParent" type="button">
+      <span class="dot" id="parentDot" aria-hidden="true"></span> Parent dashboard
+    </button>
+  </header>
+
+  <main class="layout">
+    <section class="stage" aria-label="3D bedroom">
+      <canvas id="room" aria-label="3D model of the child's bedroom with the CalmSpace kit installed"></canvas>
+      <div class="stage-hint">Drag to orbit · Scroll to zoom · Click any part to inspect</div>
+      <div class="stage-badges">
+        <span class="badge" id="badgeMode">MODE · PLAY</span>
+        <span class="badge" id="badgeNet">WI-FI · ONLINE</span>
+      </div>
+      <div class="readouts" id="readouts" aria-live="polite"></div>
+    </section>
+
+    <aside class="panel" id="panel" aria-live="polite">
+      <div class="panel-head">
+        <p class="eyebrow" id="stepEyebrow">STEP 1 OF 8</p>
+        <h1 id="stepTitle">Gather the parts</h1>
+        <p class="lead" id="stepLead"></p>
+      </div>
+      <div class="panel-body" id="panelBody"></div>
+      <div class="panel-foot">
+        <button class="btn" id="prevStep" type="button">← Back</button>
+        <span class="kbd-hint">← → to change step</span>
+        <button class="btn btn-primary" id="nextStep" type="button">Next →</button>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Parent dashboard (phone-style drawer) -->
+  <div class="drawer" id="parent" hidden>
+    <div class="drawer-backdrop" data-close></div>
+    <section class="phone" role="dialog" aria-modal="true" aria-labelledby="parentTitle">
+      <header class="phone-head">
+        <div>
+          <p class="eyebrow">NODE-RED DASHBOARD</p>
+          <h2 id="parentTitle">CalmSpace · Child's bedroom</h2>
+        </div>
+        <button class="icon-btn" data-close type="button" aria-label="Close parent dashboard">✕</button>
+      </header>
+      <div class="phone-body">
+        <div class="state-card" id="pState"></div>
+        <div class="cam-card">
+          <div class="cam-head">
+            <span>Live camera</span>
+            <label class="switch"><input type="checkbox" id="camToggle" checked> <span>Camera on</span></label>
+          </div>
+          <div class="cam-frame">
+            <canvas id="camView" aria-label="Simulated live view from the ESP32-CAM"></canvas>
+            <div class="cam-off" id="camOff" hidden>Camera switched off by parent</div>
+          </div>
+          <p class="note">Live view only. Nothing is recorded and no AI runs on the video.</p>
+        </div>
+        <div class="mini-grid" id="pReadings"></div>
+        <div class="row-btns" role="group" aria-label="Room mode">
+          <button class="btn mode-btn" data-mode="calm" type="button">Calm</button>
+          <button class="btn mode-btn" data-mode="sleep" type="button">Sleep</button>
+          <button class="btn mode-btn" data-mode="play" type="button">Play</button>
+        </div>
+        <button class="btn btn-wide" id="tagBtn" type="button">Tag meltdown (last 5 min)</button>
+        <h3 class="sub">Telegram alerts</h3>
+        <div class="chat" id="chat"><p class="empty">No alerts yet. Alerts are sent only when at-risk or overload lasts more than 2 minutes.</p></div>
+        <h3 class="sub">This week</h3>
+        <div class="week" id="week"></div>
+        <button class="btn btn-wide" id="exportCsv" type="button">Download logged data (CSV for retraining)</button>
+      </div>
+    </section>
+  </div>
+
+  <script src="data.js"></script>
+  <script src="snippets.js"></script>
+  <script src="model.js"></script>
+  <script src="scene3d.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

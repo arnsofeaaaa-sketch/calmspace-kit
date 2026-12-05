@@ -1,0 +1,10 @@
+# secrets (Wi-Fi, MQTT and camera passwords)
+secrets.h
+
+# ML outputs and logged data (may contain the child's readings)
+ml/out/*.joblib
+sessions.csv
+*.csv
+__pycache__/
+
+.DS_Store

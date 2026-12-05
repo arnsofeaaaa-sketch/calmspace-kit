@@ -1,0 +1,30 @@
+Data source        : SYNTHETIC demo data (replace with real tagged sessions)
+Samples / sessions : 12000 / 40
+Class counts       : calm=8773, at-risk=2217, overload=1010
+GroupKFold accuracy: 0.820 (+/- 0.044)   target >= 0.85
+Overload recall    : 0.778 (+/- 0.137)
+
+Confusion matrix (rows = true, cols = predicted; calm, at-risk, overload):
+[[7426 1328   19]
+ [ 340 1606  271]
+ [   0  208  802]]
+
+              precision    recall  f1-score   support
+
+        calm      0.956     0.846     0.898      8773
+     at-risk      0.511     0.724     0.599      2217
+    overload      0.734     0.794     0.763      1010
+
+    accuracy                          0.820     12000
+   macro avg      0.734     0.788     0.753     12000
+weighted avg      0.855     0.820     0.831     12000
+
+Feature importance:
+  gsr         0.337
+  heart_rate  0.273
+  temp_c      0.165
+  light_lux   0.101
+  sound_db    0.053
+  d_gsr       0.047
+  d_sound     0.020
+  humidity    0.004

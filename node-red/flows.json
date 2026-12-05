@@ -1,0 +1,590 @@
+[
+ {
+  "id": "cs_tab",
+  "type": "tab",
+  "label": "CalmSpace",
+  "info": "CalmSpace parent dashboard + alerts. Needs node-red-dashboard. Set env vars TELEGRAM_TOKEN, TELEGRAM_CHAT_ID, CAM_URL, CAM_AUTH (base64 user:pass)."
+ },
+ {
+  "id": "cs_broker",
+  "type": "mqtt-broker",
+  "name": "Mosquitto (laptop)",
+  "broker": "localhost",
+  "port": "1883",
+  "clientid": "calmspace-nodered",
+  "autoConnect": true,
+  "usetls": false,
+  "protocolVersion": "4",
+  "keepalive": "60",
+  "cleansession": true
+ },
+ {
+  "id": "cs_ui_base",
+  "type": "ui_base",
+  "theme": {
+   "name": "theme-light"
+  },
+  "site": {
+   "name": "CalmSpace",
+   "hideToolbar": "false",
+   "allowSwipe": "false",
+   "dateFormat": "DD/MM/YYYY",
+   "sizes": {
+    "sx": 48,
+    "sy": 48,
+    "gx": 6,
+    "gy": 6,
+    "cx": 6,
+    "cy": 6,
+    "px": 0,
+    "py": 0
+   }
+  }
+ },
+ {
+  "id": "cs_ui_tab",
+  "type": "ui_tab",
+  "name": "CalmSpace",
+  "icon": "dashboard",
+  "order": 1
+ },
+ {
+  "id": "cs_g0",
+  "type": "ui_group",
+  "name": "Child state",
+  "tab": "cs_ui_tab",
+  "order": 1,
+  "disp": true,
+  "width": "6"
+ },
+ {
+  "id": "cs_g1",
+  "type": "ui_group",
+  "name": "Room",
+  "tab": "cs_ui_tab",
+  "order": 2,
+  "disp": true,
+  "width": "6"
+ },
+ {
+  "id": "cs_g2",
+  "type": "ui_group",
+  "name": "Wristband",
+  "tab": "cs_ui_tab",
+  "order": 3,
+  "disp": true,
+  "width": "6"
+ },
+ {
+  "id": "cs_g3",
+  "type": "ui_group",
+  "name": "Controls",
+  "tab": "cs_ui_tab",
+  "order": 4,
+  "disp": true,
+  "width": "6"
+ },
+ {
+  "id": "cs_g4",
+  "type": "ui_group",
+  "name": "Camera",
+  "tab": "cs_ui_tab",
+  "order": 5,
+  "disp": true,
+  "width": "6"
+ },
+ {
+  "id": "cs_g5",
+  "type": "ui_group",
+  "name": "Weekly report",
+  "tab": "cs_ui_tab",
+  "order": 6,
+  "disp": true,
+  "width": "6"
+ },
+ {
+  "id": "cs_tel_in",
+  "type": "mqtt in",
+  "name": "telemetry",
+  "topic": "calmspace/telemetry",
+  "qos": "0",
+  "datatype": "json",
+  "broker": "cs_broker",
+  "wires": [
+   [
+    "cs_split"
+   ]
+  ],
+  "x": 120,
+  "y": 40,
+  "z": "cs_tab"
+ },
+ {
+  "id": "cs_gauge_sound_db",
+  "type": "ui_gauge",
+  "name": "Sound",
+  "group": "cs_g1",
+  "order": 1,
+  "width": "3",
+  "height": "3",
+  "gtype": "gage",
+  "title": "Sound",
+  "label": "dB",
+  "format": "{{value}}",
+  "min": 30,
+  "max": 100,
+  "x": 620,
+  "y": 90,
+  "z": "cs_tab"
+ },
+ {
+  "id": "cs_gauge_light_lux",
+  "type": "ui_gauge",
+  "name": "Light",
+  "group": "cs_g1",
+  "order": 2,
+  "width": "3",
+  "height": "3",
+  "gtype": "gage",
+  "title": "Light",
+  "label": "lux",
+  "format": "{{value}}",
+  "min": 0,
+  "max": 1000,
+  "x": 620,
+  "y": 140,
+  "z": "cs_tab"
+ },
+ {
+  "id": "cs_gauge_temp_c",
+  "type": "ui_gauge",
+  "name": "Temperature",
+  "group": "cs_g1",
+  "order": 3,
+  "width": "3",
+  "height": "3",
+  "gtype": "gage",
+  "title": "Temperature",
+  "label": "°C",
+  "format": "{{value}}",
+  "min": 18,
+  "max": 35,
+  "x": 620,
+  "y": 190,
+  "z": "cs_tab"
+ },
+ {
+  "id": "cs_gauge_heart_rate",
+  "type": "ui_gauge",
+  "name": "Heart rate",
+  "group": "cs_g2",
+  "order": 4,
+  "width": "3",
+  "height": "3",
+  "gtype": "gage",
+  "title": "Heart rate",
+  "label": "bpm",
+  "format": "{{value}}",
+  "min": 50,
+  "max": 160,
+  "x": 620,
+  "y": 240,
+  "z": "cs_tab"
+ },
+ {
+  "id": "cs_gauge_gsr",
+  "type": "ui_gauge",
+  "name": "GSR",
+  "group": "cs_g2",
+  "order": 5,
+  "width": "3",
+  "height": "3",
+  "gtype": "gage",
+  "title": "GSR",
+  "label": "",
+  "format": "{{value}}",
+  "min": 0,
+  "max": 4095,
+  "x": 620,
+  "y": 290,
+  "z": "cs_tab"
+ },
+ {
+  "id": "cs_split",
+  "type": "function",
+  "name": "split readings",
+  "outputs": 5,
+  "func": "const d = msg.payload;\nconst keys = [\"sound_db\", \"light_lux\", \"temp_c\", \"heart_rate\", \"gsr\"];\nreturn keys.map(k => ({topic: k, payload: d[k]}));",
+  "wires": [
+   [
+    "cs_gauge_sound_db",
+    "cs_chart"
+   ],
+   [
+    "cs_gauge_light_lux"
+   ],
+   [
+    "cs_gauge_temp_c"
+   ],
+   [
+    "cs_gauge_heart_rate",
+    "cs_chart"
+   ],
+   [
+    "cs_gauge_gsr"
+   ]
+  ],
+  "x": 360,
+  "y": 40,
+  "z": "cs_tab"
+ },
+ {
+  "id": "cs_chart",
+  "type": "ui_chart",
+  "name": "Last hour",
+  "group": "cs_g1",
+  "order": 10,
+  "width": "6",
+  "height": "4",
+  "label": "Sound (dB) and heart rate (bpm), last hour",
+  "chartType": "line",
+  "removeOlder": "1",
+  "removeOlderUnit": "3600",
+  "x": 620,
+  "y": 340,
+  "z": "cs_tab"
+ },
+ {
+  "id": "cs_state_in",
+  "type": "mqtt in",
+  "name": "ML state",
+  "topic": "calmspace/state",
+  "qos": "0",
+  "datatype": "json",
+  "broker": "cs_broker",
+  "wires": [
+   [
+    "cs_state_text",
+    "cs_persist",
+    "cs_weekly_count"
+   ]
+  ],
+  "x": 120,
+  "y": 420,
+  "z": "cs_tab"
+ },
+ {
+  "id": "cs_state_text",
+  "type": "ui_text",
+  "group": "cs_g0",
+  "order": 1,
+  "width": "6",
+  "height": "1",
+  "name": "State",
+  "label": "Predicted state",
+  "format": "{{msg.payload.state}} {{msg.payload.trigger ? '· likely trigger: ' + msg.payload.trigger : ''}}",
+  "layout": "row-spread",
+  "x": 400,
+  "y": 420,
+  "z": "cs_tab"
+ },
+ {
+  "id": "cs_persist",
+  "type": "function",
+  "name": "at-risk > 2 min?",
+  "func": "// Alert only if at-risk/overload lasts more than 2 minutes, at most once per 10 minutes\nconst s = msg.payload.state;\nconst now = Date.now();\nif (s === 'calm') { context.set('since', null); return null; }\nconst since = context.get('since') || now; context.set('since', since);\nconst last = context.get('lastAlert') || 0;\nif (now - since >= 120000 && now - last >= 600000) {\n  context.set('lastAlert', now);\n  msg.caption = `CalmSpace: child is ${s}` + (msg.payload.trigger ? ` (likely trigger: ${msg.payload.trigger})` : '') + '. Lights already dimmed. Open the dashboard to check the camera.';\n  msg.headers = { Authorization: 'Basic ' + env.get('CAM_AUTH') };\n  msg.url = env.get('CAM_URL') + '/capture';\n  return msg;\n}\nreturn null;",
+  "outputs": 1,
+  "wires": [
+   [
+    "cs_snap"
+   ]
+  ],
+  "x": 400,
+  "y": 470,
+  "z": "cs_tab"
+ },
+ {
+  "id": "cs_snap",
+  "type": "http request",
+  "name": "camera snapshot",
+  "method": "GET",
+  "ret": "bin",
+  "url": "",
+  "wires": [
+   [
+    "cs_tg_photo"
+   ]
+  ],
+  "x": 620,
+  "y": 470,
+  "z": "cs_tab"
+ },
+ {
+  "id": "cs_tg_photo",
+  "type": "function",
+  "name": "build Telegram sendPhoto",
+  "func": "msg.url = `https://api.telegram.org/bot${env.get('TELEGRAM_TOKEN')}/sendPhoto`;\nmsg.headers = {'content-type': 'multipart/form-data'};\nmsg.payload = { chat_id: env.get('TELEGRAM_CHAT_ID'), caption: msg.caption,\n  photo: { value: msg.payload, options: { filename: 'calmspace.jpg', contentType: 'image/jpeg' } } };\nreturn msg;",
+  "outputs": 1,
+  "wires": [
+   [
+    "cs_tg_send"
+   ]
+  ],
+  "x": 840,
+  "y": 470,
+  "z": "cs_tab"
+ },
+ {
+  "id": "cs_tg_send",
+  "type": "http request",
+  "name": "Telegram",
+  "method": "POST",
+  "ret": "obj",
+  "url": "",
+  "wires": [
+   []
+  ],
+  "x": 1050,
+  "y": 470,
+  "z": "cs_tab"
+ },
+ {
+  "id": "cs_mode_out",
+  "type": "mqtt out",
+  "name": "mode",
+  "topic": "calmspace/cmd/mode",
+  "qos": "1",
+  "retain": "true",
+  "broker": "cs_broker",
+  "x": 620,
+  "y": 600,
+  "z": "cs_tab"
+ },
+ {
+  "id": "cs_btn_calm",
+  "type": "ui_button",
+  "name": "calm",
+  "group": "cs_g3",
+  "order": 1,
+  "width": "2",
+  "height": "1",
+  "label": "Calm",
+  "payload": "calm",
+  "payloadType": "str",
+  "topic": "mode",
+  "wires": [
+   [
+    "cs_mode_out"
+   ]
+  ],
+  "x": 380,
+  "y": 550,
+  "z": "cs_tab"
+ },
+ {
+  "id": "cs_btn_sleep",
+  "type": "ui_button",
+  "name": "sleep",
+  "group": "cs_g3",
+  "order": 2,
+  "width": "2",
+  "height": "1",
+  "label": "Sleep",
+  "payload": "sleep",
+  "payloadType": "str",
+  "topic": "mode",
+  "wires": [
+   [
+    "cs_mode_out"
+   ]
+  ],
+  "x": 380,
+  "y": 600,
+  "z": "cs_tab"
+ },
+ {
+  "id": "cs_btn_play",
+  "type": "ui_button",
+  "name": "play",
+  "group": "cs_g3",
+  "order": 3,
+  "width": "2",
+  "height": "1",
+  "label": "Play",
+  "payload": "play",
+  "payloadType": "str",
+  "topic": "mode",
+  "wires": [
+   [
+    "cs_mode_out"
+   ]
+  ],
+  "x": 380,
+  "y": 650,
+  "z": "cs_tab"
+ },
+ {
+  "id": "cs_tag_out",
+  "type": "mqtt out",
+  "name": "tag",
+  "topic": "calmspace/tag",
+  "qos": "1",
+  "broker": "cs_broker",
+  "x": 620,
+  "y": 710,
+  "z": "cs_tab"
+ },
+ {
+  "id": "cs_btn_tag",
+  "type": "ui_button",
+  "name": "tag meltdown",
+  "group": "cs_g3",
+  "order": 4,
+  "width": "6",
+  "height": "1",
+  "label": "Tag meltdown (last 5 min)",
+  "payload": "{\"label\":\"overload\",\"minutes\":5}",
+  "payloadType": "json",
+  "topic": "tag",
+  "wires": [
+   [
+    "cs_tag_out"
+   ]
+  ],
+  "x": 380,
+  "y": 710,
+  "z": "cs_tab"
+ },
+ {
+  "id": "cs_cam_out",
+  "type": "mqtt out",
+  "name": "camera on/off",
+  "topic": "calmspace/cmd/camera",
+  "qos": "1",
+  "retain": "true",
+  "broker": "cs_broker",
+  "x": 620,
+  "y": 760,
+  "z": "cs_tab"
+ },
+ {
+  "id": "cs_cam_switch",
+  "type": "ui_switch",
+  "name": "camera",
+  "group": "cs_g4",
+  "order": 1,
+  "width": "6",
+  "height": "1",
+  "label": "Camera on",
+  "onvalue": "on",
+  "onvalueType": "str",
+  "offvalue": "off",
+  "offvalueType": "str",
+  "topic": "camera",
+  "wires": [
+   [
+    "cs_cam_out"
+   ]
+  ],
+  "x": 380,
+  "y": 760,
+  "z": "cs_tab"
+ },
+ {
+  "id": "cs_cam_view",
+  "type": "ui_template",
+  "name": "live view",
+  "group": "cs_g4",
+  "order": 2,
+  "width": "6",
+  "height": "5",
+  "format": "<!-- Replace CAM_IP with the ESP32-CAM address. The browser will ask for the camera login. -->\n<img src=\"http://CAM_IP/stream\" style=\"width:100%;border-radius:8px\" alt=\"Live view of the child's room\">",
+  "storeOutMessages": false,
+  "fwdInMessages": false,
+  "templateScope": "local",
+  "wires": [
+   []
+  ],
+  "x": 380,
+  "y": 810,
+  "z": "cs_tab"
+ },
+ {
+  "id": "cs_weekly_count",
+  "type": "function",
+  "name": "count episodes",
+  "func": "// Counts minutes spent at-risk/overload and the most common trigger (kept in flow context)\nconst w = flow.get('week') || {atrisk:0, overload:0, triggers:{}, buttons:0};\nif (msg.payload.state === 'at-risk') w.atrisk += 1/60;\nif (msg.payload.state === 'overload') w.overload += 1/60;\nif (msg.payload.trigger) w.triggers[msg.payload.trigger] = (w.triggers[msg.payload.trigger]||0) + 1;\nflow.set('week', w);\nreturn null;",
+  "outputs": 1,
+  "wires": [
+   []
+  ],
+  "x": 400,
+  "y": 890,
+  "z": "cs_tab"
+ },
+ {
+  "id": "cs_weekly_cron",
+  "type": "inject",
+  "name": "Sunday 8 pm",
+  "repeat": "",
+  "crontab": "00 20 * * 0",
+  "once": false,
+  "payload": "",
+  "payloadType": "date",
+  "wires": [
+   [
+    "cs_weekly_report"
+   ]
+  ],
+  "x": 140,
+  "y": 940,
+  "z": "cs_tab"
+ },
+ {
+  "id": "cs_weekly_report",
+  "type": "function",
+  "name": "weekly summary",
+  "func": "const w = flow.get('week') || {atrisk:0, overload:0, triggers:{}};\nconst top = Object.entries(w.triggers).sort((a,b)=>b[1]-a[1])[0];\nconst text = `CalmSpace weekly report\\nAt-risk: ${w.atrisk.toFixed(0)} min\\nOverload: ${w.overload.toFixed(0)} min\\nMost common trigger: ${top ? top[0] : 'none'}`;\nflow.set('week', {atrisk:0, overload:0, triggers:{}});\nreturn [{payload: text}, {url:`https://api.telegram.org/bot${env.get('TELEGRAM_TOKEN')}/sendMessage`, method:'POST', payload:{chat_id: env.get('TELEGRAM_CHAT_ID'), text}}];",
+  "outputs": 2,
+  "wires": [
+   [
+    "cs_weekly_text"
+   ],
+   [
+    "cs_tg_text"
+   ]
+  ],
+  "x": 400,
+  "y": 940,
+  "z": "cs_tab"
+ },
+ {
+  "id": "cs_weekly_text",
+  "type": "ui_text",
+  "group": "cs_g5",
+  "order": 1,
+  "width": "6",
+  "height": "3",
+  "name": "report",
+  "label": "",
+  "format": "<pre>{{msg.payload}}</pre>",
+  "layout": "col-center",
+  "x": 640,
+  "y": 920,
+  "z": "cs_tab"
+ },
+ {
+  "id": "cs_tg_text",
+  "type": "http request",
+  "name": "Telegram text",
+  "method": "use",
+  "ret": "obj",
+  "url": "",
+  "wires": [
+   []
+  ],
+  "x": 650,
+  "y": 970,
+  "z": "cs_tab"
+ }
+]
