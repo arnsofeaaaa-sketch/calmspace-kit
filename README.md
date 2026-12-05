@@ -9,7 +9,7 @@ This repository is our ITT569 (Internet of Things) mini project. Under the theme
 - the **Random Forest** training and live-prediction scripts;
 - the **Node-RED** parent dashboard and Telegram alert flow.
 
-> **Live studio:** after GitHub Pages is switched on, the studio is available at `https://<github-username>.github.io/<repo-name>/`
+> **Live studio:** https://arnsofeaaaa-sketch.github.io/calmspace-kit/ (available once GitHub Pages is switched on)
 
 ---
 
