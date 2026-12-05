@@ -1,15 +1,52 @@
-# 🌙 CalmSpaceKit: 3D Build & Simulate Studio (CalmSpace)
+<h1 align="center">🌙 CalmSpace</h1>
 
-**CalmSpace** is an IoT and AI-based smart sensory room for children aged 6 to 12 with Autism Spectrum Disorder (ASD) Level 2. It turns the child's own bedroom into a sensory room that notices early signs of sensory overload and calms the room down before a meltdown happens.
+<p align="center"><b>A bedroom that calms itself.</b><br>
+An IoT and AI-based smart sensory room for children aged 6 to 12 with Autism Spectrum Disorder (ASD) Level 2.<br>
+It senses rising sensory stress, dims the room gently and alerts the parent, before a meltdown happens.</p>
 
-This repository is our ITT569 (Internet of Things) mini project. Under the theme *Inclusive Smart Home*, it contains:
+<p align="center">
+  <img alt="ESP32" src="https://img.shields.io/badge/ESP32-WROOM--32-1d4f6e">
+  <img alt="Random Forest" src="https://img.shields.io/badge/AI-Random%20Forest-20808d">
+  <img alt="MQTT" src="https://img.shields.io/badge/MQTT-Mosquitto-660066">
+  <img alt="Node-RED" src="https://img.shields.io/badge/Dashboard-Node--RED-8f0000">
+  <img alt="Telegram" src="https://img.shields.io/badge/Alerts-Telegram-26a5e4">
+  <img alt="Languages" src="https://img.shields.io/badge/Demo-EN%20%7C%20BM-b7791f">
+  <img alt="ITT569" src="https://img.shields.io/badge/UiTM-ITT569%20IoT-5b2a86">
+</p>
 
-- **CalmSpaceKit**, an interactive 3D web studio that shows how to build the system and lets you simulate it;
-- the **ESP32 firmware** for the room controller and the camera;
-- the **Random Forest** training and live-prediction scripts;
-- the **Node-RED** parent dashboard and Telegram alert flow.
+<p align="center">
+  <a href="https://arnsofeaaaa-sketch.github.io/calmspace-kit/"><b>🚀 Try the live 3D demo</b></a> &nbsp;·&nbsp;
+  <a href="https://arnsofeaaaa-sketch.github.io/calmspace-kit/?demo=1#simulate"><b>▶ Watch the 60-second story</b></a> &nbsp;·&nbsp;
+  <a href="https://arnsofeaaaa-sketch.github.io/calmspace-kit/?lang=bm"><b>🇲🇾 Versi Bahasa Melayu</b></a>
+</p>
 
-> **Live studio:** https://arnsofeaaaa-sketch.github.io/calmspace-kit/ (available once GitHub Pages is switched on)
+<p align="center"><img src="docs/media/demo.gif" width="820" alt="CalmSpaceKit demo: the TV gets loud, the model predicts at-risk, the room dims, a Telegram alert with a snapshot reaches the parent, and the child presses the calm button."></p>
+
+---
+
+## 🧩 The problem in one picture
+
+| Without CalmSpace | With CalmSpace |
+|---|---|
+| The TV next door gets loud and the ceiling light is bright. The child cannot say "this is too much". | The microphone and light sensor notice, and the wristband shows heart rate and sweat rising. |
+| Nobody notices until the child is already in meltdown. | A Random Forest predicts **at-risk** early, before anything is visible. |
+| A parent rushes in, which often adds more stimulation. | The room responds by itself: the LEDs fade slowly to warm and dim, the fan cools the room, and the door light asks the family to keep quiet. |
+| The parent has no idea what triggered it. | After 2 minutes the parent gets a **Telegram alert with a snapshot and the likely trigger**, and can check the live camera (never recorded). |
+| The child has no way to ask for help. | A picture **"I need calm" button** switches the room to Calm mode in under 1 second, even without Wi-Fi. |
+
+## ⚙️ How it works: Sense → Predict → Act → Alert
+
+| 1. Sense | 2. Predict | 3. Act | 4. Alert |
+|---|---|---|---|
+| Sound (dB only), light, temperature, heart rate and skin conductance, every second | A Random Forest on the laptop classifies **calm, at-risk or overload** | LEDs fade over 10 s, the fan switches on above 26 °C, the door light turns green, yellow or red | Telegram + snapshot after 2 min; Node-RED dashboard; weekly report |
+
+## 📸 See it
+
+| Build guide in 3D | Simulator: overload detected |
+|---|---|
+| <img src="docs/media/step_parts.jpg" alt="Step 1: all parts in a 3D bedroom"> | <img src="docs/media/overload.jpg" alt="Simulator: model predicts overload, LEDs dim and door light turns red"> |
+| **Wiring step** | **Parent dashboard with Telegram alert** |
+| <img src="docs/media/step_wiring.jpg" alt="Wiring diagram and pin table"> | <img src="docs/media/dashboard.jpg" alt="Parent dashboard with live camera and Telegram alert"> |
 
 ---
 
@@ -17,18 +54,21 @@ This repository is our ITT569 (Internet of Things) mini project. Under the theme
 
 | Step | What you see |
 |---|---|
-| 1. Parts | Every component in a 3D bedroom. Click a part to find out what it does and why it is there. |
+| 1. Parts | Every component placed in a 3D bedroom. Click a part to see what it does and why it is there. |
 | 2. Room sensors | INMP441 microphone (loudness only, no audio stored), BH1750 light sensor and SHT31 temperature sensor. |
 | 3. Wristband | MAX30102 heart-rate sensor and Grove GSR sensor on a Velcro strap, wired to the ESP32 with no Bluetooth. |
-| 4. Outputs | WS2812B LED strip that fades slowly, relay and fan, and an RGB door light for the family. |
+| 4. Outputs | WS2812B LED strip that fades gradually, relay and fan, and an RGB door light for the family. |
 | 5. Calm button & camera | 60 mm "I need calm" button that also works offline, and an ESP32-CAM for the parent's live view only. |
 | 6. Wiring | Pin table and wiring diagram for every part. |
-| 7. Code & ML | "How the program decides". Each box opens the real code from this repository, together with the model's metrics and feature importance. |
-| 8. Simulate | An evening in the room. Trigger noise, bright light or heat, then watch the Random Forest prediction, the signal monitor and the serial monitor while the room responds. |
+| 7. Code & ML | "How the program decides". Each box opens the real code from this repository, with the model's metrics and feature importance. |
+| 8. Simulate | An evening in the room. Trigger noise, bright light or heat, then watch the Random Forest, the signal monitor and the serial monitor while the room responds. |
 
-**Parent dashboard** (top-right button): predicted state and likely trigger, live camera, room modes (Calm, Sleep, Play), *Tag meltdown*, Telegram alerts with a snapshot, a weekly summary, and CSV export of logged data for retraining.
+**Also in the studio:**
+- **▶ 60-second demo:** a guided story with captions, made for presentations and the YouTube video.
+- **EN | BM:** switch the language with one button.
+- **Parent dashboard:** live camera, Calm/Sleep/Play modes, *Tag meltdown*, Telegram alerts with a snapshot, a weekly summary, and a CSV export for retraining.
 
-The studio is plain HTML, CSS and JavaScript with its own small 3D renderer. It needs no build step and no external libraries, so it runs directly on GitHub Pages.
+The studio is plain HTML, CSS and JavaScript with its own small 3D renderer. It needs no build step and no external libraries, so it runs directly on GitHub Pages and also works offline.
 
 ---
 
@@ -92,6 +132,7 @@ flowchart LR
 | 60 mm arcade push button | 1 | "I need calm" button |
 | RGB LED module | 1 | Door light outside the room |
 | 5V 4A power adapter, breadboard, jumper wires, Velcro strap | | Power and assembly |
+| 330 Ω resistor, 220 Ω resistors ×3, 1000 µF capacitor | | LED strip data line, door light, power smoothing |
 | Laptop | 1 | MQTT broker, Node-RED, Random Forest |
 
 ### Wiring (ESP32 GPIO)
@@ -180,6 +221,9 @@ cp out/model.js ../model.js        # updates the web simulator too
 
 ```
 index.html  styles.css  app.js  scene3d.js  data.js   ← CalmSpaceKit web studio
+i18n.js                                              ← English / Bahasa Melayu text
+docs/media/                                          ← GIF, screenshots, link-preview image
+LEAN_CANVAS.md                                       ← one-page business model
 snippets.js                                          ← code shown in step 7 (generated)
 model.js                                             ← Random Forest for the simulator (generated)
 firmware/calmspace_esp32/                            ← main ESP32 controller
@@ -190,6 +234,26 @@ tools/build_snippets.py                              ← regenerates snippets.js
 ```
 
 After changing the firmware or the scripts, run `python tools/build_snippets.py` so that step 7 shows the new code.
+
+---
+
+## 📋 ITT569 rubric mapping
+
+| Rubric criterion | Where to find it in this repository |
+|---|---|
+| **Project background & objective** | The problem and solution summaries above, [LEAN_CANVAS.md](LEAN_CANVAS.md), and the report (Chapter 1) |
+| **System design & architecture** | Architecture diagram, MQTT topic table, wiring table, and Steps 1–6 in the 3D studio |
+| **Coding complexity** | [`firmware/calmspace_esp32`](firmware/calmspace_esp32/calmspace_esp32.ino): I2S sound in dB, I2C sensors, beat detection, non-blocking 1 Hz loop, gradual LED fading, fan hysteresis, debounced button, MQTT callbacks and an offline fallback. Also [`serve_model.py`](ml/serve_model.py) with delta features, 5-vote smoothing, trigger explanation and retroactive tagging. |
+| **Technology complexity** | Random Forest classifier (calm, at-risk, overload) evaluated with GroupKFold; prediction combined with rule-based actions, an offline fallback, and a parent-in-the-loop retraining path (*Tag meltdown*) |
+| **Development process** | The [Setup](#-setup) section (firmware → laptop server → Node-RED → studio) and Steps 1–7 in the studio |
+| **Result (prototype)** | The 3D simulator (Step 8 and the 60-second demo). Photos, test results and real metrics from the physical prototype will be added after testing. |
+| **Technical writing** | This README and the report |
+| **Lean Canvas** | [LEAN_CANVAS.md](LEAN_CANVAS.md) |
+| **User interface (demo rubric)** | Our own Node-RED dashboard (live readings, modes, camera, tagging) with data logging (`sessions.csv`) and real-time Telegram alerts |
+
+## 💼 Lean Canvas
+
+The full one-page business model is in **[LEAN_CANVAS.md](LEAN_CANVAS.md)**. In short, CalmSpace is *a smoke detector for sensory overload* for families of children with ASD Level 2: it costs about RM 200–280 per kit, and it is privacy-first and built on open-source ESP32 hardware.
 
 ---
 

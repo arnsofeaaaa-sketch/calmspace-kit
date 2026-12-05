@@ -8,6 +8,14 @@
   const esc = (s) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
   const partById = Object.fromEntries(D.parts.map((p) => [p.id, p]));
   const STATE_CLASS = { calm: "calm", "at-risk": "risk", overload: "over" };
+  const I18N = window.CS_I18N;
+  let lang = "en";
+  try { lang = new URLSearchParams(location.search).get("lang") || localStorage.getItem("cs-lang") || "en"; } catch (e) { /* storage unavailable */ }
+  if (!I18N[lang]) lang = "en";
+  const T = () => I18N[lang];
+  const tx = (o, f) => (lang === "bm" && o[f + "_bm"]) || o[f];
+  const stLabel = (st) => T().states[st];
+  const trLabel = (tr) => (tr ? T().parent.triggers[tr] || tr : null);
 
   // =====================================================================
   // 3D bedroom
@@ -266,8 +274,8 @@
       c.fillStyle = "#fff"; c.font = "600 12px system-ui"; c.fillText(`CalmSpace snapshot · ${clockText()}`, 8, 15);
       try { img = snapCanvas.toDataURL("image/jpeg", 0.75); } catch (e) { img = null; }
     }
-    const text = `CalmSpace: child is ${sim.state}${sim.trigger ? ` (likely trigger: ${sim.trigger})` : ""}. Lights already dimmed. Open the dashboard to check the camera.`;
-    sim.alerts.unshift({ time: clockText(), text: sim.camOn ? text : text + " (camera is off)", img });
+    const text = T().parent.alert(stLabel(sim.state), trLabel(sim.trigger));
+    sim.alerts.unshift({ time: clockText(), text: sim.camOn ? text : text + T().parent.camIsOff, img });
     serialPrint("Node-RED → Telegram alert sent", true);
     renderChat(); flashParentDot();
   }
@@ -283,13 +291,17 @@
   // =====================================================================
   let step = 1;
   const stepsNav = $("#steps");
-  D.steps.forEach((s) => {
-    const b = el("button", { type: "button" }, `<span class="n">${s.n}</span>${s.short}`);
-    b.addEventListener("click", () => go(s.n));
-    stepsNav.appendChild(b);
-  });
+  function renderNav() {
+    stepsNav.innerHTML = "";
+    D.steps.forEach((s) => {
+      const b = el("button", { type: "button", title: tx(s, "title") }, `<span class="n">${s.n}</span><span class="lbl">${tx(s, "short")}</span>`);
+      b.addEventListener("click", () => { if (demo.running) stopDemo(); go(s.n); });
+      stepsNav.appendChild(b);
+    });
+  }
+  renderNav();
 
-  function go(n) {
+  function go(n, keepView) {
     step = clamp(n, 1, D.steps.length);
     const s = D.steps[step - 1];
     location.hash = s.key;
@@ -297,12 +309,12 @@
       b.setAttribute("aria-current", i + 1 === step ? "step" : "false");
       b.classList.toggle("done", i + 1 < step);
     });
-    $("#stepEyebrow").textContent = `STEP ${step} OF ${D.steps.length}`;
-    $("#stepTitle").textContent = s.title;
-    $("#stepLead").textContent = s.lead;
+    $("#stepEyebrow").textContent = T().stepOf(step, D.steps.length);
+    $("#stepTitle").textContent = tx(s, "title");
+    $("#stepLead").textContent = tx(s, "lead");
     $("#prevStep").disabled = step === 1;
     const nx = D.steps[step];
-    $("#nextStep").textContent = nx ? `Next: ${nx.short} →` : "Parent dashboard →";
+    $("#nextStep").textContent = nx ? `${T().next}: ${tx(nx, "short")} →` : T().lastNext;
     selected = null;
     renderPanel(s);
     const hl = step === 1 || step === 8 ? [] : s.focus;
@@ -313,15 +325,15 @@
       button: { target: [0.3, 1.1, -1.0], dist: 4.6 }, wiring: { target: [0.8, 0.8, -1.1], dist: 3.0 },
       code: { target: [0.9, 0.85, -1.1], dist: 3.4 }, simulate: { target: [0.1, 0.95, -0.2], dist: 5.6 },
     };
-    tweenCamera(views[s.key]);
+    if (!keepView) tweenCamera(views[s.key]);
     dirty = true;
   }
 
   function partCard(p) {
     const b = el("button", { type: "button", className: "part" + (selected === p.id ? " sel" : "") });
     b.dataset.part = p.id;
-    b.innerHTML = `<div class="head"><span class="name">${p.name}${p.qty > 1 ? ` ×${p.qty}` : ""}</span><span class="grp">${p.group}</span></div>
-      <p>${p.what}</p><p class="why extra">${p.why}</p>`;
+    b.innerHTML = `<div class="head"><span class="name">${p.name}${p.qty > 1 ? ` ×${p.qty}` : ""}</span><span class="grp">${tx(p, "group")}</span></div>
+      <p>${tx(p, "what")}</p><p class="why extra">${tx(p, "why")}</p>`;
     b.addEventListener("click", () => selectPart(p.id, false));
     return b;
   }
@@ -347,7 +359,7 @@
     simRefs = null;
     if (s.key === "parts") {
       const groups = {};
-      D.parts.forEach((p) => (groups[p.group] ||= []).push(p));
+      D.parts.forEach((p) => (groups[tx(p, "group")] ||= []).push(p));
       for (const [g, list] of Object.entries(groups)) {
         body.appendChild(el("p", { className: "group-title" }, g.toUpperCase()));
         const wrap = el("div", { className: "cards" }); list.forEach((p) => wrap.appendChild(partCard(p))); body.appendChild(wrap);
@@ -356,27 +368,21 @@
       const wrap = el("div", { className: "cards" });
       s.focus.forEach((id) => wrap.appendChild(partCard(partById[id])));
       body.appendChild(wrap);
-      const notes = {
-        room: "Mount the pod about 1.2–1.5 m high, away from the window and fan, so it measures what the child actually hears and sees.",
-        band: "Wired, not Bluetooth: four thin wires (3V3, GND, SDA, SCL) plus the GSR signal run from the strap to the ESP32. This removes Bluetooth pairing and wireless security risks, but the cable must be soft and long enough for the child to move.",
-        outputs: "Gradual by design: the strip fades over 10 seconds and the fan uses a 1 °C gap (on at 26 °C, off at 25 °C). Sudden changes in light or sound can themselves distress the child.",
-        button: "Privacy: the camera only streams to the logged-in parent, nothing is saved on the board, and it can be switched off from the dashboard. The button works even if Wi-Fi is down.",
-      };
-      body.appendChild(el("div", { className: "callout" }, notes[s.key]));
+      body.appendChild(el("div", { className: "callout" }, T().notes[s.key]));
     } else if (s.key === "wiring") {
       body.appendChild(wiringSvg());
       const t = el("table", { className: "wiring" });
-      t.innerHTML = `<thead><tr><th>PART</th><th>CONNECTIONS (ESP32 GPIO)</th><th>BUS</th></tr></thead><tbody>${D.wiring
+      t.innerHTML = `<thead><tr><th>${T().groupWiring}</th><th>${T().connections}</th><th>${T().bus}</th></tr></thead><tbody>${D.wiring
         .map((w) => `<tr><td>${w.part}</td><td class="pin">${w.pins}</td><td><span class="tag">${w.bus}</span></td></tr>`).join("")}</tbody>`;
       body.appendChild(t);
-      body.appendChild(el("div", { className: "callout" }, "Join the ground of the 5 V adapter, the ESP32 and the LED strip. Add a 1000 µF capacitor across the strip's 5 V and GND, and a 330 Ω resistor on the data line."));
+      body.appendChild(el("div", { className: "callout" }, T().notes.wiring));
       const wrap = el("div", { className: "cards" }); ["esp32", "power", "breadboard"].forEach((id) => wrap.appendChild(partCard(partById[id]))); body.appendChild(wrap);
     } else if (s.key === "code") {
-      body.appendChild(el("p", { className: "group-title" }, "HOW THE PROGRAM DECIDES"));
+      body.appendChild(el("p", { className: "group-title" }, T().howDecides));
       const flow = el("div", { className: "flow" });
       const codeBox = el("div");
       D.flow.forEach((f, i) => {
-        const b = el("button", { type: "button" }, `<span class="n">${i + 1}</span>${f.label}`);
+        const b = el("button", { type: "button" }, `<span class="n">${i + 1}</span>${tx(f, "label")}`);
         b.addEventListener("click", () => { flow.querySelectorAll("button").forEach((x) => x.classList.remove("sel")); b.classList.add("sel"); showCode(codeBox, f.snippet); });
         flow.appendChild(b);
         if (i === 0) b.classList.add("sel");
@@ -422,47 +428,49 @@
   }
   function showCode(box, key) {
     const sn = SN[key];
-    box.innerHTML = `<div class="code"><div class="code-head"><span>${sn.title}<br><b>${sn.file}</b> · lines ${sn.lines}</span><button class="copy" type="button">Copy</button></div><pre>${highlight(sn.code, sn.lang)}</pre></div>`;
-    $(".copy", box).addEventListener("click", (e) => { navigator.clipboard?.writeText(sn.code); e.target.textContent = "Copied"; setTimeout(() => (e.target.textContent = "Copy"), 1200); });
+    box.innerHTML = `<div class="code"><div class="code-head"><span>${sn.title}<br><b>${sn.file}</b> · ${T().lines} ${sn.lines}</span><button class="copy" type="button">${T().copy}</button></div><pre>${highlight(sn.code, sn.lang)}</pre></div>`;
+    $(".copy", box).addEventListener("click", (e) => { navigator.clipboard?.writeText(sn.code); e.target.textContent = T().copied; setTimeout(() => (e.target.textContent = T().copy), 1200); });
   }
 
   function mlCard() {
     const c = el("div", { className: "ml" });
     const imp = M.features.map((f, i) => [f, M.importance[i]]).sort((a, b) => b[1] - a[1]);
     const max = imp[0][1];
-    c.innerHTML = `<h3>Random Forest · ${M.trees.length} trees</h3>
-      <p class="note">Inputs: ${M.features.join(", ")}. Output: calm, at-risk or overload. Evaluated with 5-fold GroupKFold, so the test sessions are never seen in training.</p>
-      <div class="metric-row"><div class="metric"><div class="k">ACCURACY</div><div class="v">${(M.accuracy * 100).toFixed(1)}%</div></div>
-      <div class="metric"><div class="k">OVERLOAD RECALL</div><div class="v">${(M.overload_recall * 100).toFixed(1)}%</div></div></div>
-      <p class="group-title">FEATURE IMPORTANCE</p>
+    const L = T().ml;
+    c.innerHTML = `<h3>${L.title(M.trees.length)}</h3>
+      <p class="note">${L.desc(M.features.join(", "))}</p>
+      <div class="metric-row"><div class="metric"><div class="k">${L.acc}</div><div class="v">${(M.accuracy * 100).toFixed(1)}%</div></div>
+      <div class="metric"><div class="k">${L.rec}</div><div class="v">${(M.overload_recall * 100).toFixed(1)}%</div></div></div>
+      <p class="group-title">${L.imp}</p>
       ${imp.map(([f, v]) => `<div class="bar"><span>${f}</span><span class="track"><span class="fill" style="width:${(v / max) * 100}%;display:block"></span></span><span class="num">${v.toFixed(2)}</span></div>`).join("")}
-      <div class="callout">These numbers come from <b>synthetic demo data</b> (${esc(M.source)}). They show that the pipeline works, not that the model meets the 85% target. Retrain with real tagged sessions: <span class="pin">python ml/train_calmspace_ml.py --csv sessions.csv</span></div>`;
+      <div class="callout">${L.note(esc(M.source))} <span class="pin">python ml/train_calmspace_ml.py --csv sessions.csv</span></div>`;
     return c;
   }
 
   // ---------------------------------------------------------------- simulator panel
   let simRefs = null;
   function renderSimPanel(body) {
+    const L = T().sim;
     body.innerHTML = `
-      <p class="group-title">SOMETHING HAPPENS IN THE HOUSE <span style="font-weight:500;letter-spacing:0">(TV, light and heat stay on until you click again)</span></p>
+      <p class="group-title">${L.happens} <span style="font-weight:500;letter-spacing:0">${L.stays}</span></p>
       <div class="sim-controls">
-        <button class="btn" data-ev="shout" type="button">📣 Sibling shouts</button>
-        <button class="btn" data-ev="tv" type="button" aria-pressed="false">📺 Loud TV next door</button>
-        <button class="btn" data-ev="ceiling" type="button" aria-pressed="false">💡 Bright ceiling light</button>
-        <button class="btn" data-ev="heat" type="button" aria-pressed="false">☀️ Hot afternoon</button>
-        <button class="btn" data-ev="button" type="button">🟢 Child presses calm</button>
-        <button class="btn" data-ev="net" type="button">📶 Toggle Wi-Fi</button>
+        <button class="btn" data-ev="shout" type="button">${L.shout}</button>
+        <button class="btn" data-ev="tv" type="button" aria-pressed="false">${L.tv}</button>
+        <button class="btn" data-ev="ceiling" type="button" aria-pressed="false">${L.ceiling}</button>
+        <button class="btn" data-ev="heat" type="button" aria-pressed="false">${L.heat}</button>
+        <button class="btn" data-ev="button" type="button">${L.button}</button>
+        <button class="btn" data-ev="net" type="button">${L.net}</button>
       </div>
-      <div class="sim-row"><label>Speed</label><div class="seg" id="speedSeg">${[1, 5, 15, 30].map((v) => `<button type="button" data-speed="${v}">${v}×</button>`).join("")}</div>
-        <label style="margin-left:8px">Mode</label><div class="seg" id="modeSeg">${["play", "calm", "sleep"].map((m) => `<button type="button" data-mode="${m}">${m}</button>`).join("")}</div>
-        <button class="btn" id="resetSim" type="button" style="margin-left:auto">Reset</button></div>
-      <div class="slider"><span>Sound sensitivity</span><input type="range" min="0.5" max="2" step="0.1" id="sensSound"><span id="sensSoundV"></span></div>
-      <div class="slider"><span>Light sensitivity</span><input type="range" min="0.5" max="2" step="0.1" id="sensLight"><span id="sensLightV"></span></div>
-      <div class="proba"><p class="group-title">MODEL OUTPUT (probability)</p><div id="probaBars"></div><p class="note" id="simNote"></p></div>
-      <p class="group-title">SIGNAL MONITOR (last 4 min)</p>
+      <div class="sim-row"><label>${L.speed}</label><div class="seg" id="speedSeg">${[1, 5, 15, 30].map((v) => `<button type="button" data-speed="${v}">${v}×</button>`).join("")}</div>
+        <label style="margin-left:8px">${L.mode}</label><div class="seg" id="modeSeg">${["play", "calm", "sleep"].map((m) => `<button type="button" data-mode="${m}">${L.modes[m]}</button>`).join("")}</div>
+        <button class="btn" id="resetSim" type="button" style="margin-left:auto">${L.reset}</button></div>
+      <div class="slider"><span>${L.sensSound}</span><input type="range" min="0.5" max="2" step="0.1" id="sensSound"><span id="sensSoundV"></span></div>
+      <div class="slider"><span>${L.sensLight}</span><input type="range" min="0.5" max="2" step="0.1" id="sensLight"><span id="sensLightV"></span></div>
+      <div class="proba"><p class="group-title">${L.output}</p><div id="probaBars"></div><p class="note" id="simNote"></p></div>
+      <p class="group-title">${L.monitor}</p>
       <canvas class="scope" id="scope"></canvas>
-      <div class="legend"><span><i style="background:#f2b880"></i>sound</span><span><i style="background:#f6e27a"></i>light</span><span><i style="background:#ff8a6b"></i>temp</span><span><i style="background:#e58fd0"></i>heart rate</span><span><i style="background:#7fc8d6"></i>GSR</span><span>background = model state</span></div>
-      <p class="group-title">SERIAL MONITOR</p>
+      <div class="legend">${["#f2b880", "#f6e27a", "#ff8a6b", "#e58fd0", "#7fc8d6"].map((c, k) => `<span><i style="background:${c}"></i>${L.legend[k]}</span>`).join("")}<span>${L.legend[5]}</span></div>
+      <p class="group-title">${L.serial}</p>
       <div class="serial" id="serial"></div>`;
     body.querySelectorAll("[data-ev]").forEach((b) => b.addEventListener("click", () => fire(b.dataset.ev)));
     body.querySelectorAll("#speedSeg button").forEach((b) => b.addEventListener("click", () => { sim.speed = +b.dataset.speed; updateSegs(); }));
@@ -501,8 +509,8 @@
   }
   function updateModeUI() {
     updateSegs();
-    $("#badgeMode").textContent = `MODE · ${sim.mode.toUpperCase()}`;
-    const net = $("#badgeNet"); net.textContent = sim.online ? "WI-FI · ONLINE" : "WI-FI · DOWN (offline rules)"; net.classList.toggle("warn", !sim.online);
+    $("#badgeMode").textContent = `${T().mode} · ${T().sim.modes[sim.mode].toUpperCase()}`;
+    const net = $("#badgeNet"); net.textContent = sim.online ? T().wifiOn : T().wifiOff; net.classList.toggle("warn", !sim.online);
     document.querySelectorAll(".mode-btn").forEach((b) => b.classList.toggle("active", b.dataset.mode === sim.mode));
   }
 
@@ -526,15 +534,15 @@
   // Readouts & parent dashboard
   // =====================================================================
   const readouts = $("#readouts");
-  function chip(state) { return `<span class="chip ${STATE_CLASS[state]}">${state}</span>`; }
+  function chip(state) { return `<span class="chip ${STATE_CLASS[state]}">${stLabel(state)}</span>`; }
   function updateReadouts() {
-    const E = sim.env;
+    const E = sim.env, r = T().r;
     readouts.innerHTML = [
-      ["SOUND", E.db.toFixed(0), "dB"], ["LIGHT", E.lux.toFixed(0), "lux"], ["TEMP", E.temp.toFixed(1), "°C"],
-      ["HEART RATE", sim.hr.toFixed(0), "bpm"], ["GSR", sim.gsr.toFixed(0), ""],
+      [r.sound, E.db.toFixed(0), "dB"], [r.light, E.lux.toFixed(0), "lux"], [r.temp, E.temp.toFixed(1), "°C"],
+      [r.hr, sim.hr.toFixed(0), "bpm"], [r.gsr, sim.gsr.toFixed(0), ""],
     ].map(([k, v, u]) => `<div class="readout"><div class="k">${k}</div><div class="v">${v}<small>${u}</small></div></div>`).join("")
-      + `<div class="readout state"><div class="k">MODEL STATE</div><div class="v">${chip(sim.state)}</div></div>`
-      + `<div class="readout"><div class="k">SIM CLOCK · ${sim.speed}×</div><div class="v">${clockText()}<small>${sim.fanOn ? "fan on" : "fan off"}</small></div></div>`;
+      + `<div class="readout state"><div class="k">${r.state}</div><div class="v">${chip(sim.state)}</div></div>`
+      + `<div class="readout"><div class="k">${r.clock} · ${sim.speed}×</div><div class="v">${clockText()}<small>${sim.fanOn ? r.fanOn : r.fanOff}</small></div></div>`;
   }
 
   const parent = $("#parent");
@@ -551,7 +559,7 @@
   $("#tagBtn").addEventListener("click", () => {
     let n = 0; for (const row of sim.log) if (row[0] > sim.t - 300) { row[row.length - 2] = "overload"; n++; }
     serialPrint(`Parent tagged a meltdown: ${n} samples labelled for retraining`, true);
-    $("#tagBtn").textContent = `Tagged ${n} samples ✓`; setTimeout(() => ($("#tagBtn").textContent = "Tag meltdown (last 5 min)"), 1800);
+    $("#tagBtn").textContent = T().parent.tagged(n); setTimeout(() => ($("#tagBtn").textContent = T().parent.tag), 1800);
   });
   $("#exportCsv").addEventListener("click", () => {
     const head = ["timestamp", ...M.features, "predicted", "label", "session_id"].join(",");
@@ -561,19 +569,19 @@
   });
   function renderChat() {
     const box = $("#chat");
-    if (!sim.alerts.length) return;
-    box.innerHTML = sim.alerts.slice(0, 6).map((a) => `<div class="msg">${a.img ? `<img src="${a.img}" alt="Snapshot from the bedroom camera at ${a.time}">` : ""}${esc(a.text)}<time>${a.time} · Telegram bot</time></div>`).join("");
+    if (!sim.alerts.length) { box.innerHTML = `<p class="empty">${T().parent.noAlerts}</p>`; return; }
+    box.innerHTML = sim.alerts.slice(0, 6).map((a) => `<div class="msg">${a.img ? `<img src="${a.img}" alt="Snapshot from the bedroom camera at ${a.time}">` : ""}${esc(a.text)}<time>${a.time} · ${T().parent.bot}</time></div>`).join("");
   }
   function flashParentDot() { const d = $("#parentDot"); d.animate([{ transform: "scale(1)" }, { transform: "scale(1.8)" }, { transform: "scale(1)" }], { duration: 700, iterations: 3 }); }
   function updateParent() {
     if (parent.hidden) return;
-    const st = sim.state;
-    $("#pState").innerHTML = `<div class="big">${chip(st)}</div><p>${sim.online ? (sim.trigger ? `Likely trigger: <b>${sim.trigger}</b>. ` : "") + `Probabilities: calm ${(sim.proba[0] * 100).toFixed(0)}%, at-risk ${(sim.proba[1] * 100).toFixed(0)}%, overload ${(sim.proba[2] * 100).toFixed(0)}%` : "Wi-Fi is down. The room is using offline rules; the dashboard is not receiving live data."}</p>`;
-    const E = sim.env;
-    $("#pReadings").innerHTML = [["Sound", E.db.toFixed(0) + " dB"], ["Light", E.lux.toFixed(0) + " lux"], ["Temp", E.temp.toFixed(1) + " °C"], ["Heart", sim.hr.toFixed(0) + " bpm"], ["GSR", sim.gsr.toFixed(0)], ["Door", sim.door]]
+    const st = sim.state, P = T().parent;
+    $("#pState").innerHTML = `<div class="big">${chip(st)}</div><p>${sim.online ? (sim.trigger ? `${P.trigger}: <b>${trLabel(sim.trigger)}</b>. ` : "") + `${P.probs}: ${stLabel("calm")} ${(sim.proba[0] * 100).toFixed(0)}%, ${stLabel("at-risk")} ${(sim.proba[1] * 100).toFixed(0)}%, ${stLabel("overload")} ${(sim.proba[2] * 100).toFixed(0)}%` : P.offline}</p>`;
+    const E = sim.env, mi = P.mini;
+    $("#pReadings").innerHTML = [[mi.sound, E.db.toFixed(0) + " dB"], [mi.light, E.lux.toFixed(0) + " lux"], [mi.temp, E.temp.toFixed(1) + " °C"], [mi.heart, sim.hr.toFixed(0) + " bpm"], [mi.gsr, sim.gsr.toFixed(0)], [mi.door, P.door[sim.door]]]
       .map(([k, v]) => `<div class="mini"><div class="k">${k}</div><div class="v">${v}</div></div>`).join("");
-    const w = sim.week, top = Object.entries(w.triggers).sort((a, b) => b[1] - a[1])[0];
-    $("#week").innerHTML = [["At-risk", w.atrisk.toFixed(1) + " min"], ["Overload", w.overload.toFixed(1) + " min"], ["Top trigger", top ? top[0] : "none"], ["Calm button", w.buttons + "×"], ["Alerts sent", w.alerts], ["Logged samples", sim.log.length]]
+    const w = sim.week, top = Object.entries(w.triggers).sort((a, b) => b[1] - a[1])[0], wk = P.wk;
+    $("#week").innerHTML = [[wk.atrisk, w.atrisk.toFixed(1) + " min"], [wk.overload, w.overload.toFixed(1) + " min"], [wk.top, top ? trLabel(top[0]) : wk.none], [wk.button, w.buttons + "×"], [wk.alerts, w.alerts], [wk.samples, sim.log.length]]
       .map(([k, v]) => `<div class="mini"><div class="k">${k}</div><div class="v">${v}</div></div>`).join("");
     if (sim.camOn) camScene.render();
   }
@@ -590,7 +598,7 @@
 
     // animate outputs in 3D
     const L = sim.led.cur, lvl = L.bright / 150;
-    for (const s of dyn.led) { s.emissive.color = [L.r, L.g, L.b]; s.emissive.level = clamp(lvl, 0.08, 1); }
+    for (const s of dyn.led) { s.emissive.color = [L.r, L.g, L.b]; s.emissive.level = clamp(0.3 + lvl * 0.7, 0.3, 1); }
     scene.setAmbient({ color: [L.r, L.g, L.b], level: clamp(sim.env.lux / 600, 0.3, 1) });
     camScene.setAmbient({ color: [L.r, L.g, L.b], level: clamp(sim.env.lux / 600, 0.3, 1) });
     dyn.door.emissive.color = { green: [60, 200, 110], yellow: [245, 190, 40], red: [235, 70, 50] }[sim.door];
@@ -606,10 +614,9 @@
       $("#parentDot").className = "dot " + (STATE_CLASS[sim.state] === "calm" ? "" : STATE_CLASS[sim.state]);
       updateParent();
       if (simRefs) {
-        simRefs.proba.innerHTML = LABELS.map((l, i) => `<div class="bar"><span>${l}</span><span class="track"><span class="fill ${STATE_CLASS[l]}" style="display:block;width:${(sim.proba[i] * 100).toFixed(0)}%"></span></span><span class="num">${(sim.proba[i] * 100).toFixed(0)}%</span></div>`).join("");
+        simRefs.proba.innerHTML = LABELS.map((l, i) => `<div class="bar"><span>${stLabel(l)}</span><span class="track"><span class="fill ${STATE_CLASS[l]}" style="display:block;width:${(sim.proba[i] * 100).toFixed(0)}%"></span></span><span class="num">${(sim.proba[i] * 100).toFixed(0)}%</span></div>`).join("");
         const ar = sim.since != null ? sim.t - sim.since : 0;
-        simRefs.note.innerHTML = !sim.online ? "Wi-Fi down: the ESP32 is using offline threshold rules; no alerts can be sent."
-          : sim.state === "calm" ? "Room is calm. Try an event above." : `Not calm for ${ar} s. Telegram alert after 120 s (at most once every 10 min).`;
+        simRefs.note.innerHTML = !sim.online ? T().sim.offline : sim.state === "calm" ? T().sim.calmNote : T().sim.notCalm(ar);
         drawScope(simRefs.scope);
         if (serialDirty) {
           simRefs.serial.innerHTML = sim.serial.slice(-60).map((s) => `<div class="${s.ev ? "ev" : ""}">${esc(s.line)}</div>`).join("");
@@ -620,10 +627,95 @@
     requestAnimationFrame(frame);
   }
 
+  // =====================================================================
+  // Language
+  // =====================================================================
+  function applyStatic() {
+    const L = T(), P = L.parent;
+    document.documentElement.lang = lang === "bm" ? "ms" : "en";
+    $("#hint").textContent = L.hint;
+    $("#parentBtnText").textContent = L.parentBtn;
+    $("#demoBtn").textContent = demo.running ? L.demoStop : L.demoBtn;
+    $("#prevStep").textContent = L.back;
+    $("#kbdHint").textContent = L.keys;
+    $("#pEyebrow").textContent = P.eyebrow; $("#parentTitle").textContent = P.title;
+    $("#pLive").textContent = P.live; $("#pCamOn").textContent = P.camOn; $("#camOff").textContent = P.camOff; $("#pCamNote").textContent = P.camNote;
+    document.querySelectorAll(".mode-btn").forEach((b, i) => (b.textContent = P.modes[i]));
+    $("#tagBtn").textContent = P.tag; $("#pAlerts").textContent = P.alerts; $("#pWeek").textContent = P.week; $("#exportCsv").textContent = P.export;
+    document.querySelectorAll("[data-lang]").forEach((b) => b.classList.toggle("active", b.dataset.lang === lang));
+    renderChat();
+  }
+  function setLang(l) {
+    lang = l;
+    try { localStorage.setItem("cs-lang", l); } catch (e) { /* storage unavailable */ }
+    applyStatic(); renderNav(); go(step, true); updateModeUI();
+    if (demo.running && demo.cap >= 0) showCaption(demo.cap);
+  }
+  document.querySelectorAll("[data-lang]").forEach((b) => b.addEventListener("click", () => setLang(b.dataset.lang)));
+
+  // =====================================================================
+  // 60-second demo story
+  // =====================================================================
+  const demo = { running: false, cap: -1, token: 0 };
+  function showCaption(i) {
+    demo.cap = i;
+    const lines = T().demo;
+    $("#caption").hidden = false;
+    $("#capStep").textContent = `${i + 1} / ${lines.length}`;
+    $("#capBar").style.width = `${((i + 1) / lines.length) * 100}%`;
+    $("#capText").textContent = lines[i];
+  }
+  function hideCaption() { $("#caption").hidden = true; demo.cap = -1; }
+  function stopDemo() {
+    demo.running = false; demo.token++;
+    hideCaption(); scene.setHighlight([]); sim.speed = 1; updateSegs();
+    $("#demoBtn").textContent = T().demoBtn; $("#demoBtn").classList.remove("running");
+  }
+  async function runDemo() {
+    const tok = ++demo.token;
+    demo.running = true;
+    $("#demoBtn").textContent = T().demoStop; $("#demoBtn").classList.add("running");
+    parent.hidden = true;
+    go(8); resetSim();
+    sim.lastAlert = -1e9; sim.alerts = []; renderChat();
+    Object.assign(sim.week, { atrisk: 0, overload: 0, triggers: {}, buttons: 0, alerts: 0 });
+    sim.child.sensSound = 1.2; sim.child.sensLight = 1.1;
+    const live = () => { if (tok !== demo.token) throw new Error("stopped"); };
+    const wait = (ms) => new Promise((res) => setTimeout(res, ms)).then(live);
+    const until = async (cond, ms) => { const t0 = performance.now(); while (!cond() && performance.now() - t0 < ms) await wait(150); };
+    const hl = (ids) => { scene.setHighlight(ids); dirty = true; };
+    try {
+      sim.speed = 5; updateSegs();
+      showCaption(0); hl(["mic", "bh1750", "sht31", "max30102", "gsr"]); await wait(6500);
+      sim.src.tv = true; updateSegs(); serialPrint("Demo: loud TV next door", true);
+      showCaption(1); hl(["mic"]); await wait(5500);
+      sim.speed = 15; updateSegs();
+      showCaption(2); hl(["max30102", "gsr"]); await until(() => sim.state !== "calm", 25000); await wait(4000);
+      showCaption(3); hl(["ledstrip", "doorlight"]); await wait(7000);
+      sim.src.ceiling = true; updateSegs(); serialPrint("Demo: bright ceiling light on", true);
+      showCaption(4); hl(["bh1750"]); await until(() => sim.state === "overload", 25000); await wait(3500);
+      sim.speed = 30; updateSegs();
+      showCaption(5); hl(["laptop"]); await until(() => sim.week.alerts > 0, 30000);
+      sim.speed = 1; updateSegs();
+      parent.hidden = false; renderChat(); updateParent(); await wait(7000);
+      showCaption(6); hl(["cam"]); await wait(5000);
+      sim.src.tv = false; sim.src.ceiling = false; updateSegs(); serialPrint("Demo: parent switches off TV and light", true);
+      parent.hidden = true; await wait(1500);
+      showCaption(7); hl(["button"]); pressButton(); sim.speed = 15; updateSegs(); await wait(5000);
+      await until(() => sim.state === "calm", 30000); sim.speed = 5; updateSegs();
+      showCaption(8); hl([]); await wait(6500);
+      showCaption(9); sim.mode = "play"; updateModeUI(); await wait(6500);
+      stopDemo();
+    } catch (e) { /* stopped by the user */ }
+  }
+  $("#demoBtn").addEventListener("click", () => (demo.running ? stopDemo() : runDemo()));
+
   $("#prevStep").addEventListener("click", () => go(step - 1));
   $("#nextStep").addEventListener("click", () => (step < D.steps.length ? go(step + 1) : $("#openParent").click()));
   const fromHash = D.steps.find((s) => s.key === location.hash.slice(1));
+  applyStatic();
   go(fromHash ? fromHash.n : 1);
   updateModeUI();
+  if (new URLSearchParams(location.search).get("demo") === "1") setTimeout(runDemo, 800);
   requestAnimationFrame(frame);
 })();
